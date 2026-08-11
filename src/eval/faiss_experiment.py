@@ -1,9 +1,11 @@
+from typing import Any
+
 import numpy as np
 import pandas as pd
-from typing import Any
-from src.load import DataLoader
+
 from src.encode import ModalityEncoder
 from src.eval.experiment import Experiment
+from src.load import DataLoader
 
 
 class FaissExperiment(Experiment):
@@ -54,16 +56,20 @@ class FaissExperiment(Experiment):
                     filters[col] = value, 1.0
                 elif self.aux_encoding_schema[col] == "geolocation":
                     location = self.dataset.df.loc[random_id, "Location"]
-                    filters[col] = location + (False,), 1.0
+                    filters[col] = (*location, False), 1.0
         return filters
 
-    def get_results(self, random_id: int, random_mods: list[str], limit: int = 10) -> (np.array, np.array):
+    def get_results(
+        self, random_id: int, random_mods: list[str], limit: int = 10
+    ) -> (np.array, np.array):
         # Let query be the product name of the sampled row
         query_text = self.dataset.df.loc[random_id, self.main_mod]
         print(f"\nQuery: {query_text}\n")
 
         print("Searching in Faiss...")
-        query_vector = self.encoder.encode_query(query_text, self.make_filters(random_id, random_mods))
+        query_vector = self.encoder.encode_query(
+            query_text, self.make_filters(random_id, random_mods)
+        )
         res = self.client.search(query_vector.reshape(1, -1), k=limit)
         print("Done.")
 

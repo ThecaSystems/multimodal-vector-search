@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "multimodal-vector-search"
+version = "1.0.0"
+description = "FuseRank framework for multimodal vector search in tabular data"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "faiss-cpu>=1.15.0",
+    "geopy>=2.5.0",
+    "numpy>=2.5.2",
+    "pandas>=3.0.5",
+    "scipy>=1.18.0",
+    "streamlit>=1.61.1",
+    "torch>=2.13.0",
+    "tqdm>=4.70.0",
+    "transformers>=5.15.0",
+]
+
+[project.optional-dependencies]
+evaluation = [
+    "matplotlib>=3.10.8",
+    "pymilvus>=2.6.17,<3",
+    "pyyaml>=6.0.3",
+    "seaborn>=0.13.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]

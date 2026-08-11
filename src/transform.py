@@ -1,9 +1,10 @@
-import sys
-import numpy as np
 import inspect
-from scipy import stats
+import sys
 from abc import ABC, abstractmethod
-from typing import Any, Type
+from typing import Any
+
+import numpy as np
+from scipy import stats
 
 
 class Transform(ABC):
@@ -30,15 +31,13 @@ class Transform(ABC):
 
 
 class YeoJohnsonTransform(Transform):
-    def __init__(self, data: Any, maxlog: float = None) -> None:
+    def __init__(self, data: Any, maxlog: float | None = None) -> None:
         self.maxlog = maxlog
         super().__init__(data)
 
     def transform(self, data: Any) -> Any:
         if isinstance(data, (float, int)):
-            assert (
-                self.maxlog is not None
-            ), "maxlog is required for transforming scalar values"
+            assert self.maxlog is not None, "maxlog is required for transforming scalar values"
             return stats.yeojohnson(np.array([data]), self.maxlog)[0]
         else:
             data_trans, self.maxlog = stats.yeojohnson(data)
@@ -72,7 +71,7 @@ class SqrtTransform(Transform):
         return np.sqrt(data)
 
 
-def get_all_transforms() -> list[Type[Transform]]:
+def get_all_transforms() -> list[type[Transform]]:
     current_module = inspect.currentframe().f_globals["__name__"]
     return [
         transform_class
@@ -83,7 +82,7 @@ def get_all_transforms() -> list[Type[Transform]]:
     ]
 
 
-def get_best_transform(column: str) -> Type[Transform] | None:
+def get_best_transform(column: Any) -> Transform | None:
     best_statistic = 1.0  # normality score (the lower, the better)
     best_transform = None
     for transform_class in get_all_transforms():
@@ -91,11 +90,11 @@ def get_best_transform(column: str) -> Type[Transform] | None:
             transform = transform_class(column)
         except ValueError:
             continue
-        test_statistic = stats.kstest(
-            transform.data,
-            "norm",
-            args=(np.mean(transform.data), np.std(transform.data)),
-        )[0]
+        standard_deviation = np.std(transform.data)
+        if standard_deviation == 0:
+            continue
+        standardized_data = (transform.data - np.mean(transform.data)) / standard_deviation
+        test_statistic = stats.kstest(standardized_data, "norm")[0]
         if test_statistic < best_statistic:
             best_statistic = test_statistic
             best_transform = transform
