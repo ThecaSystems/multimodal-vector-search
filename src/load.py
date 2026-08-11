@@ -1,9 +1,11 @@
-import pandas as pd
-from src import data_dir
-from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
-from src.transform import get_best_transform, Transform
-from typing import Any, Type
+from dataclasses import dataclass, field
+from typing import Any
+
+import pandas as pd
+
+from src import data_dir
+from src.transform import Transform, get_best_transform
 
 
 @dataclass
@@ -30,7 +32,7 @@ class DataLoader(ABC):
         pass
 
     @staticmethod
-    def transform_data(numerical_column: str = None) -> Type[Transform]:
+    def transform_data(numerical_column: str | None = None) -> Transform | None:
         if numerical_column is not None:
             return get_best_transform(numerical_column)
 

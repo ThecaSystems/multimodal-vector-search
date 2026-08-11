@@ -1,5 +1,6 @@
-from src.load import DataLoader
 from dataclasses import dataclass
+
+from src.load import DataLoader
 from src.transform import LogTransform, get_best_transform
 
 
@@ -8,11 +9,11 @@ class Restaurants(DataLoader):
     file_path = "restaurants/restaurants.csv"
 
     def preprocess_data(self) -> None:
-        self.df.dropna(subset=['Cuisines'], inplace=True)
-        self.df = self.df[self.df['Latitude'] != 0]
-        self.df = self.df[self.df['Country Code'] == 1]  # India
+        self.df.dropna(subset=["Cuisines"], inplace=True)
+        self.df = self.df[self.df["Latitude"] != 0]
+        self.df = self.df[self.df["Country Code"] == 1]  # India
         self.df.drop(index=[8620, 3513], inplace=True)  # Rows with mislabeled country/city
-        self.df['Location'] = list(zip(self.df['Longitude'], self.df['Latitude']))
+        self.df["Location"] = list(zip(self.df["Longitude"], self.df["Latitude"], strict=False))
         columns_to_drop = [
             "Locality",
             "Locality Verbose",
@@ -24,7 +25,7 @@ class Restaurants(DataLoader):
             "Currency",
             "Rating color",
             "Latitude",
-            "Longitude"
+            "Longitude",
         ]
         self.df.drop(columns=columns_to_drop, inplace=True)
 

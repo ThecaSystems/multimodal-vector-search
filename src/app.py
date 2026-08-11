@@ -4,21 +4,23 @@ import streamlit as st
 st.set_page_config(layout="wide")
 
 with st.spinner("Loading libraries..."):
-    import sys
-    import importlib
-    import faiss
     import argparse
-    from src import root_dir, load, encode
-    from embed import TextEmbedder
-    from typing import Any
+    import importlib
+    import sys
     from time import time
+    from typing import Any
+
+    import faiss
     from geopy.geocoders import Nominatim
+
+    from src import encode, load, root_dir
+    from src.embed import TextEmbedder
 
 
 @st.cache_data
 def load_data(dataset: str) -> load.DataLoader:
     try:
-        module_name = f"load_{dataset.lower()}"
+        module_name = f"src.load_{dataset.lower()}"
         dataset_module = importlib.import_module(module_name)
         return getattr(dataset_module, dataset.title())()
     except (ModuleNotFoundError, AttributeError):
@@ -59,7 +61,9 @@ def get_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", type=str, help="Name of the dataset to load")
     parser.add_argument(
-        "--model", type=str, help="Name or path of the text embedding model to use"
+        "--model",
+        default="mixedbread-ai/mxbai-embed-large-v1",
+        help="Name or path of the text embedding model to use",
     )
     return parser.parse_args()
 
@@ -74,14 +78,22 @@ def do_search(query_text: str, aux_data: dict[str, Any], display_columns: list[s
     if query_text:
         with st.spinner("Searching..."):
             start_time = time()
-            encoded_query = st.session_state["encoder"].encode_query(query_text, aux_data, st.session_state["method"])
-            distances, indices = st.session_state["index"].search(encoded_query.reshape(1, -1), k=num_results)
+            encoded_query = st.session_state["encoder"].encode_query(
+                query_text, aux_data, st.session_state["method"]
+            )
+            distances, indices = st.session_state["index"].search(
+                encoded_query.reshape(1, -1), k=num_results
+            )
             result_df = data.df.iloc[indices[0]][:]
             result_df["relevance"] = distances.reshape(-1, 1)
             if st.session_state["method"] == "Re-ranking":
                 st.session_state["encoder"].encode_result(result_df, aux_data)
             result_df.sort_values(by="relevance", ascending=False, inplace=True)
-            st.dataframe(result_df[display_columns + ["relevance"]], hide_index=True, use_container_width=True)
+            st.dataframe(
+                result_df[[*display_columns, "relevance"]],
+                hide_index=True,
+                use_container_width=True,
+            )
             st.caption(f":watch: {time() - start_time:.3f} sec")
             # Plot geolocation data
             for key, value in aux_data.items():
@@ -89,7 +101,9 @@ def do_search(query_text: str, aux_data: dict[str, Any], display_columns: list[s
                     plot_locations(result_df, key, value[0])
 
 
-def plot_locations(result_df: pd.DataFrame, geolocation_column: str, point_q: tuple[float, float]) -> None:
+def plot_locations(
+    result_df: pd.DataFrame, geolocation_column: str, point_q: tuple[float, float]
+) -> None:
     if point_q is not None:
         result_df_ = result_df.dropna(subset=[geolocation_column])
         longitudes = result_df_[geolocation_column].apply(lambda x: x[0]).tolist()
@@ -101,6 +115,7 @@ def plot_locations(result_df: pd.DataFrame, geolocation_column: str, point_q: tu
         map_data = pd.DataFrame({"longitude": longitudes, "latitude": latitudes, "colors": colors})
         map_placeholder[geolocation_column].map(map_data, color="colors", zoom=6)
 
+
 @st.dialog("Dataset selection")
 def prompt_for_dataset():
     dataset = st.selectbox("Choose a dataset", ["Flipkart", "Restaurants"])
@@ -109,6 +124,7 @@ def prompt_for_dataset():
         st.rerun()
     else:
         st.stop()
+
 
 args = get_args()
 
@@ -143,8 +159,7 @@ with col1:
     columns = [
         column
         for column in data.df.columns
-        if column not in data.text_encoding_schema
-        and data.df[column].nunique(dropna=True) > 1
+        if column not in data.text_encoding_schema and data.df[column].nunique(dropna=True) > 1
     ]
     st.session_state["modalities"] = st.multiselect("Choose modalities", columns)
     method = st.radio("Choose method", ["Retrieval", "Re-ranking"])
@@ -172,7 +187,7 @@ with col1:
             st.session_state["index"].add(encoded_products)
             st.write(f"Elapsed time: {time() - start_time}")
         st.session_state["display_columns"] = [
-            list(data.text_encoding_schema.keys())[0]
+            next(iter(data.text_encoding_schema.keys()))
         ] + st.session_state["modalities"]
     if st.session_state["encoder"] is not None:
         if st.session_state["method"] == "Retrieval":
@@ -188,18 +203,26 @@ with col1:
         )
 
         with col3:
-            col3_title = "Rank by modalities" if st.session_state["method"] == "Retrieval" else "Re-rank by modalities"
+            col3_title = (
+                "Rank by modalities"
+                if st.session_state["method"] == "Retrieval"
+                else "Re-rank by modalities"
+            )
             st.subheader(col3_title, divider="blue")
             aux_data = dict.fromkeys(st.session_state["aux_encoding_schema"].keys(), (None, 1.0))
             map_placeholder = dict()
             st.write("")
-            for index, (column, encoding) in enumerate(st.session_state["aux_encoding_schema"].items()):
+            for _index, (column, encoding) in enumerate(
+                st.session_state["aux_encoding_schema"].items()
+            ):
                 with st.expander(f'Modality: :violet["**{column}**"]'):
                     values = None
                     if encoding == "sparse":
                         selection = st.multiselect(
                             column,
-                            options=sorted(data.df[column].unique(), key=lambda x: (x is not None, x)),
+                            options=sorted(
+                                data.df[column].unique(), key=lambda x: (x is not None, x)
+                            ),
                             label_visibility="collapsed",
                             default=[],
                             key=column,
@@ -221,7 +244,7 @@ with col1:
                                 st.session_state["nominatim"] = Nominatim(user_agent="fuserank")
                             location = st.session_state["nominatim"].geocode(address).raw
                             if location:
-                                latitude, longitude = float(location['lat']), float(location['lon'])
+                                latitude, longitude = float(location["lat"]), float(location["lon"])
                                 map_placeholder[column] = st.empty()
                                 values = (longitude, latitude, negation)
                             else:
@@ -272,8 +295,12 @@ with col1:
                             negation = st.checkbox("Negate", key=column + "_not")
                             if lower_bound != min_value or upper_bound != max_value:
                                 if column in data.transformation_schema:
-                                    lower_bound = data.transformation_schema[column].transform(lower_bound)
-                                    upper_bound = data.transformation_schema[column].transform(upper_bound)
+                                    lower_bound = data.transformation_schema[column].transform(
+                                        lower_bound
+                                    )
+                                    upper_bound = data.transformation_schema[column].transform(
+                                        upper_bound
+                                    )
                                 values = (lower_bound, upper_bound, negation)
 
                         elif dense_filter == "From centroid":
@@ -289,9 +316,7 @@ with col1:
                             if value is not None and column in data.transformation_schema:
                                 value = data.transformation_schema[column].transform(value)
                             values = (value, negation)
-                    weight = st.slider(
-                        "Modality weight", 0.0, 20.0, 1.0, key=column + "_weight"
-                    )
+                    weight = st.slider("Modality weight", 0.0, 20.0, 1.0, key=column + "_weight")
                     aux_data[column] = (values, weight)
             print(aux_data)
 
@@ -301,4 +326,6 @@ with col2:
         query_text = st.text_input("Enter your search query", disabled=False)
         do_search(query_text, aux_data, display_columns)
     else:
-        query_text = st.text_input("Enter your search query", "Index items to enable search", disabled=True)
+        query_text = st.text_input(
+            "Enter your search query", "Index items to enable search", disabled=True
+        )

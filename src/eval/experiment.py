@@ -1,11 +1,13 @@
+from abc import ABC, abstractmethod
+from time import time
+
 import faiss
 import numpy as np
-from time import time
-from abc import ABC, abstractmethod
+
 from src import root_dir
-from src.load import DataLoader
 from src.embed import TextEmbedder
 from src.encode import ModalityEncoder
+from src.load import DataLoader
 
 
 class Experiment(ABC):
@@ -35,10 +37,7 @@ class Experiment(ABC):
     def get_embedder(model_path_or_name: str) -> TextEmbedder:
         if model_path_or_name.startswith("/"):  # local model, needs to be prepended with "/"
             model_path_or_name = str(root_dir()) + model_path_or_name
-        try:
-            return TextEmbedder(model_path_or_name)
-        except Exception:
-            Exception(f'Model path "{model_path_or_name}" not found.')
+        return TextEmbedder(model_path_or_name)
 
     def make_aux_encoding_schema(self, aux_mods: list[str]) -> dict[str, str]:
         aux_encoding_schema = {}
@@ -59,7 +58,7 @@ class Experiment(ABC):
 
     def index_products(self, data_vectors: np.array) -> float:
         print(f"\nData dimensionality: {data_vectors.shape[0]} x {data_vectors.shape[1]}\n")
-        print(f"Indexing data...\n")
+        print("Indexing data...\n")
         start_time = time()
         self.client.add(data_vectors)
         print("Done.")
@@ -69,23 +68,39 @@ class Experiment(ABC):
         if self.client is None:
             self.encoder = self.get_encoder()
             print("Vectorizing data...")
-            data_vectors = self.encoder.encode_products(self.dataset.transformed_df, save_dir=self.dataset.name)
+            data_vectors = self.encoder.encode_products(
+                self.dataset.transformed_df, save_dir=self.dataset.name
+            )
             print("Done.")
             self.client = self.get_client(data_dimensionality=data_vectors.shape[1])
             index_runtime = self.index_products(data_vectors)
             print(f"Indexing time: {index_runtime}")
 
-    def print_experiment(self, res_ids: np.array, res_rel: np.array, random_mods: list[str]) -> None:
+    def print_experiment(
+        self, res_ids: np.array, res_rel: np.array, random_mods: list[str]
+    ) -> None:
         for i in range(len(res_ids)):
             title = f", text: {self.dataset.df.iloc[res_ids[i]][self.main_mod]}, "
-            attributes = ", ".join([f"{mod}: {self.dataset.df.iloc[res_ids[i]][mod]}" for mod in random_mods])
-            print(f"Top {i}: id: {res_ids[i]}, rel: {res_rel[i]:.4f}" + title + "{ " + attributes + " }")
+            attributes = ", ".join(
+                [f"{mod}: {self.dataset.df.iloc[res_ids[i]][mod]}" for mod in random_mods]
+            )
+            print(
+                f"Top {i}: id: {res_ids[i]}, rel: {res_rel[i]:.4f}"
+                + title
+                + "{ "
+                + attributes
+                + " }"
+            )
 
     @abstractmethod
-    def get_results(self, random_id: int, random_mods: list[str], limit: int = 10) -> (list[dict], float):
+    def get_results(
+        self, random_id: int, random_mods: list[str], limit: int = 10
+    ) -> (list[dict], float):
         raise NotImplementedError("Subclasses must implement this method")
 
-    def run_experiment(self, random_id: int, random_mods: list[str], limit: int = 10) -> (list[dict], float):
+    def run_experiment(
+        self, random_id: int, random_mods: list[str], limit: int = 10
+    ) -> (list[dict], float):
         self.init_experiment()
         res_ids, res_rel = self.get_results(random_id, random_mods, limit)
         self.print_experiment(res_ids, res_rel, random_mods)

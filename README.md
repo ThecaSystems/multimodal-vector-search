@@ -7,29 +7,34 @@ It comes bundled with 2 public datasets:
 - [Flipkart](https://www.kaggle.com/datasets/atharvjairath/flipkart-ecommerce-dataset), containing 20K products from an Indian e-commerce platform
 - [Restaurants](https://www.kaggle.com/datasets/mohdshahnawazaadil/restaurant-dataset), containing data about more than 8K restaurants in India
 
-#### Setup instructions:
+#### Setup instructions
 
-1. Clone the repo 
-2. Create and activate a virtual environment using your preferred method
-3. Install dependencies:
+Install the project and its locked dependencies with [uv](https://docs.astral.sh/uv/):
 
-``pip install -r requirements.txt``
+```sh
+uv sync
+```
 
-4. Install the project in editable mode: 
+Run the demo app with the specified dataset and language model:
 
-``pip install -e .``
-
-5. Run the demo app with the specified dataset and language model: 
-
-``streamlit run src/app.py -- --dataset=flipkart --model=mixedbread-ai/mxbai-embed-large-v1``
+```sh
+uv run streamlit run src/app.py -- --dataset=flipkart --model=mixedbread-ai/mxbai-embed-large-v1
+```
 
 If no dataset is specified in the command line, the user will be prompted to choose a dataset upon app launch:
 
-``streamlit run src/app.py -- --model=mixedbread-ai/mxbai-embed-large-v1``
+```sh
+uv run streamlit run src/app.py -- --model=mixedbread-ai/mxbai-embed-large-v1
+```
 
 #### Evaluation:
 
 The code for the experiments reported in the FuseRank paper resides in ``src/eval`` folder. The experiments are controlled
 by the ``config.yaml`` file. The evaluation procedure can be launched as follows:
 
-``python src/eval/evaluate.py``
+Install the optional evaluation dependencies and launch the evaluation with:
+
+```sh
+uv sync --extra evaluation
+uv run --extra evaluation python -m src.eval.evaluate
+```

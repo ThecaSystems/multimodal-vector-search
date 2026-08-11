@@ -1,27 +1,29 @@
 import os
-import sys
-import yaml
 import pickle
+
+import matplotlib
 import numpy as np
 import pandas as pd
+import seaborn as sns
+import yaml
 from tqdm import tqdm
-from src.load import DataLoader
-from src.load_bygghemma import Bygghemma
-from src.load_restaurants import Restaurants
-from src.load_flipkart import Flipkart
+
 from src.eval.faiss_experiment import FaissExperiment
 from src.eval.milvus_experiment import MilvusExperiment
-import seaborn as sns
-import matplotlib
+from src.load import DataLoader
+from src.load_flipkart import Flipkart
+from src.load_restaurants import Restaurants
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-matplotlib.use("macosx")
-
-with open("src/eval/config.yaml", "r") as file:
+with open("src/eval/config.yaml") as file:
     config = yaml.safe_load(file)
 
 
-def save_results(rankings: dict[int, list[int]], runtimes: dict[int, list[float]], exp_name: str) -> None:
+def save_results(
+    rankings: dict[int, list[int]], runtimes: dict[int, list[float]], exp_name: str
+) -> None:
     dataset_name = dataset.__class__.__name__.lower()
     folder = f"{dataset_name}"
     if not os.path.exists(f"results/{folder}"):
@@ -68,22 +70,6 @@ def setup_data(dataset_name: str) -> (pd.DataFrame, str, list[str]):
             aux_modalities.extend(["is_FK_Advantage_product"])
         if "numerical" in config["modalities"]:
             aux_modalities.extend(["retail_price", "discounted_price"])
-    elif dataset_name == "bygghemma":
-        dataset = Bygghemma()
-        text_modality = "name"
-        if "categorical" in config["modalities"]:
-            aux_modalities.extend(
-                [
-                    "brand",
-                    "category",
-                    "seller",
-                    "availability",
-                ]
-            )
-        if "binary" in config["modalities"]:
-            aux_modalities.extend(["itemCondition"])
-        if "numerical" in config["modalities"]:
-            aux_modalities.extend(["price", "lowPrice", "highPrice", "aggregateRatingValue"])
     else:
         exit(f"Dataset {dataset_name} does not exist!")
     return dataset, text_modality, aux_modalities
@@ -121,12 +107,24 @@ def print_results(results: list[pd.DataFrame]):
                 .reset_index()
             )
             print(f"{str.capitalize(metric_name)} vs. num_harmonics")
-            print(df.groupby("num_harmonics").agg(**{metric_name: (metric_name, "mean")}).reset_index())
+            print(
+                df.groupby("num_harmonics")
+                .agg(**{metric_name: (metric_name, "mean")})
+                .reset_index()
+            )
             print(f"{str.capitalize(metric_name)} vs. interval_epsilon")
-            print(df.groupby("interval_epsilon").agg(**{metric_name: (metric_name, "mean")}).reset_index())
+            print(
+                df.groupby("interval_epsilon")
+                .agg(**{metric_name: (metric_name, "mean")})
+                .reset_index()
+            )
         else:
             print(f"{str.capitalize(metric_name)} vs. num_modalities")
-            print(df.groupby("num_modalities").agg(**{metric_name: (metric_name, "mean")}).reset_index())
+            print(
+                df.groupby("num_modalities")
+                .agg(**{metric_name: (metric_name, "mean")})
+                .reset_index()
+            )
 
 
 def plot_results(results: list[pd.DataFrame], x_column: str, x_label: str):
@@ -154,20 +152,25 @@ def plot_results(results: list[pd.DataFrame], x_column: str, x_label: str):
 
 
 def evaluate(
-    dataset: DataLoader, text_modality: str, aux_modalities: list[str], result_data: list[dict], **kwargs
+    dataset: DataLoader,
+    text_modality: str,
+    aux_modalities: list[str],
+    result_data: list[dict],
+    **kwargs,
 ) -> None:
     num_harmonics = kwargs.get("num_harmonics", 200)
     interval_epsilon = kwargs.get("interval_epsilon", 0.015)
-    num_modalities = len(aux_modalities)
+    max_modalities = len(aux_modalities)
     num_repetitions = config["num_repetitions"]
-    if dataset.name == "bygghemma":
-        model = "/model"
-    else:
-        model = "mixedbread-ai/mxbai-embed-large-v1"
-    exp_milvus = MilvusExperiment(dataset, model, text_modality, aux_modalities, num_harmonics, interval_epsilon)
-    exp_faiss = FaissExperiment(dataset, model, text_modality, aux_modalities, num_harmonics, interval_epsilon)
+    model = "mixedbread-ai/mxbai-embed-large-v1"
+    exp_milvus = MilvusExperiment(
+        dataset, model, text_modality, aux_modalities, num_harmonics, interval_epsilon
+    )
+    exp_faiss = FaissExperiment(
+        dataset, model, text_modality, aux_modalities, num_harmonics, interval_epsilon
+    )
     print(f"\nChosen metric: {config['metric']}")
-    for num_modalities in range(1, num_modalities + 1):
+    for num_modalities in range(1, max_modalities + 1):
         print(f"Number of modalities: {num_modalities}")
         measurements = []
         for i in tqdm(range(num_repetitions), desc="Repetitions"):
